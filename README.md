@@ -1,4 +1,4 @@
-# QEL paper experiments
+# Quantum End-to-End Learning for Combinatorial Contextual Stochastic Optimization
 
 This repository contains the code behind the results tables of the quantum end-to-end learning (QEL) paper. It is a
 reproduction package: it regenerates the datasets, trains and tests the 520 reported fits, and nothing else.
