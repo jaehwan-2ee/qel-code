@@ -1,4 +1,4 @@
-"""Train and test the reported fits of one family: qel (60 fits), sddr (300) or dfl (240).
+"""Train and test the reported fits of one family: qel (60 fits), sddr (220) or dfl (240).
 
 Every fit is trained by scripts.<family>_train and then tested by scripts.<family>_test, each in a process of its own.
 The split inputs are written to OUT/<family>/inputs: the TRAIN/VALID part before the first fit starts, the TEST part
@@ -9,8 +9,8 @@ no further one. Use one runner per family and output directory at a time.
   OUT/<family>/fits/<fit>/       selection.json, the checkpoint, test.json (see the training and TEST commands)
   OUT/<family>/logs/<fit>.log    the two commands and their output
 
-<fit> is <problem>-l<layers>-h<hidden>-d<data seed>-m<model seed> for qel, with <structure>-e<epochs> (sddr) or
-<method> (dfl) in place of l<layers> after the hidden width.
+<fit> is <problem>-l<layers>-h<hidden>-d<data seed>-m<model seed> for qel, with <structure> (sddr on ba),
+<structure>-g<gamma> (sddr on kp and bm) or <method> (dfl) in place of l<layers> after the hidden width.
 QEL fits and the SDDR fits whose device is a GPU take one entry of --gpus each; all other fits run on the CPU, --cpus
 at a time. The DFL fits of kp and bm need a Gurobi license.
 
@@ -31,7 +31,7 @@ from pathlib import Path
 
 from data import PROBLEMS
 from data.split_inputs import write_test, write_train_valid
-from src.reported import DFL_METHODS, HIDDEN, PAIRS, QEL_LAYERS, SDDR_EPOCHS, SDDR_STRUCTURES, sddr_settings
+from src.reported import DFL_METHODS, HIDDEN, PAIRS, QEL_LAYERS, SDDR_GAMMAS, SDDR_STRUCTURES, sddr_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,15 +43,25 @@ def fits(family, problems):
             if family == "qel":
                 cells = [(f"l{layers}-h{hidden}", {"layers": layers}, "gpu") for layers in QEL_LAYERS]
             elif family == "sddr":
-                cells = [
-                    (
-                        f"h{hidden}-{s}-e{epochs}",
-                        {"structure": s, "epochs": epochs},
-                        sddr_settings(problem, hidden, s)["device"].replace("cuda", "gpu"),
-                    )
-                    for s in SDDR_STRUCTURES
-                    for epochs in SDDR_EPOCHS
-                ]
+                if problem == "ba":
+                    cells = [
+                        (
+                            f"h{hidden}-{s}",
+                            {"structure": s},
+                            sddr_settings(problem, hidden, s)["device"].replace("cuda", "gpu"),
+                        )
+                        for s in SDDR_STRUCTURES
+                    ]
+                else:
+                    cells = [
+                        (
+                            f"h{hidden}-{s}-g{gamma}",
+                            {"structure": s, "gamma": gamma},
+                            sddr_settings(problem, hidden, s)["device"].replace("cuda", "gpu"),
+                        )
+                        for s in SDDR_STRUCTURES
+                        for gamma in SDDR_GAMMAS
+                    ]
             else:
                 cells = [(f"h{hidden}-{method}", {"method": method}, "cpu") for method in DFL_METHODS]
             for cell, argument, device in cells:

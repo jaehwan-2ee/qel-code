@@ -12,9 +12,10 @@ PAIRS = [(2025, 1020), (2026, 1021), (2027, 1022), (2028, 1023), (2029, 1024)]  
 HIDDEN = (8, 12)  # hidden width of every predictor
 QEL_LAYERS = (4, 6)
 SDDR_STRUCTURES = ("independent", "shared")
-SDDR_EPOCHS = (200, 400, 600, 800, 1000)  # epoch budgets of SDDR, one fit per budget
+SDDR_EPOCHS = 600  # epoch budget of SDDR
+SDDR_GAMMAS = (0.03, 0.1, 0.3, 1.0, 3.0)  # constraint-strengthening margins of SDDR (KP and BM)
 DFL_METHODS = ("blackbox", "identity", "spo", "nce", "point-ltr", "pair-ltr", "list-ltr", "lodl")
-CHOICES = {"qel": ("layers", QEL_LAYERS), "sddr": ("epochs", SDDR_EPOCHS)}  # the field of a fit that names its cell
+CHOICES = {"qel": ("layers", QEL_LAYERS)}  # the field of a fit that names its cell
 
 
 def check_pair(data_seed, model_seed):
@@ -31,7 +32,9 @@ def sddr_settings(problem, hidden, structure):
 
 def fit_identity(selection):
     """The fields of selection.json that name the fit, with the selected epoch; they open its test.json."""
-    keys = [k for k in selection if k in ("family", "problem", "layers", "structure", "epochs", "method", "hidden")]
+    keys = [
+        k for k in selection if k in ("family", "problem", "layers", "structure", "epochs", "gamma", "method", "hidden")
+    ]
     return {k: selection[k] for k in (*keys, "data_seed", "model_seed", "best_epoch", "stop_epoch")}
 
 
@@ -85,6 +88,15 @@ def trained_fit(fit, family, settings_of):
         key, allowed = CHOICES[family]
         if selection.get(key) not in allowed:
             raise SystemExit(f"{fit}: {key} {selection.get(key)} is not one of {', '.join(map(str, allowed))}")
+    if family == "sddr":
+        if selection.get("epochs") != SDDR_EPOCHS:
+            raise SystemExit(f"{fit}: epochs {selection.get('epochs')} is not {SDDR_EPOCHS}")
+        if selection["problem"] == "ba" and "gamma" in selection:
+            raise SystemExit(f"{fit}: ba has no gamma")
+        if selection["problem"] != "ba" and selection.get("gamma") not in SDDR_GAMMAS:
+            raise SystemExit(
+                f"{fit}: gamma {selection.get('gamma')} is not one of {', '.join(map(str, SDDR_GAMMAS))}"
+            )
     if selection["settings"] != settings_of(selection):
         raise SystemExit(f"{fit} was not trained with the reported settings")
     checkpoint = fit / selection["checkpoint"]

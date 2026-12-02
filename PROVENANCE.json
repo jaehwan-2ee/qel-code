@@ -41,6 +41,6 @@
   "reference": "Zhang, Liu and Zhao, Operations Research Letters 68:107486, 2026",
   "repository": "https://github.com/zhangyiy0223/SDDR",
   "commit": "f111485702fc5d1e8f17ff5d4f554c45a4abf62c",
-  "use": "baselines/sddr*.py is an implementation written for this repository; no source code of that repository is included. The margin 0.3 and the inverse-temperature schedule follow its main_constr_basic.py."
+  "use": "baselines/sddr*.py is an implementation written for this repository; no source code of that repository is included. The margins 0.03, 0.1, 0.3, 1.0, 3.0 (constr_eps, default 0.3) and the inverse-temperature schedule 1 + 3 t / T (gamma_schedule) follow its main_constr_basic.py and main_constr_gamma.py."
  }
 }

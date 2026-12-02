@@ -2,7 +2,7 @@
 
 A decision is read off the scores: the website with the largest score (BA), the items with a non-negative score (KP),
 for every left node the right node with the largest score (BM). Training replaces it by a sigmoid with inverse
-temperature eta and adds a penalty for scores that come within MARGIN of an infeasible decision:
+temperature eta and adds a penalty for scores that come within gamma of an infeasible decision:
 loss = mean(cost / cost scale + penalty weight * penalty).
 """
 
@@ -10,8 +10,6 @@ import numpy as np
 import torch
 
 from data import BM_NODES, KP_CAPACITY
-
-MARGIN = 0.3
 
 
 def inverse_temperature(epoch, epochs):
@@ -27,8 +25,8 @@ def choice_margins(scores):
     return scores - other.amax(-1)
 
 
-def minimal_cover_penalty(scores, weights, capacity):
-    """KP penalty: the sum of relu(min of the scores in C + MARGIN) over all minimal covers C, i.e. item sets that
+def minimal_cover_penalty(scores, weights, capacity, gamma):
+    """KP penalty: the sum of relu(min of the scores in C + gamma) over all minimal covers C, i.e. item sets that
     exceed the capacity and stop doing so when any item is removed.
 
     The covers are not enumerated. With the items sorted by descending score, the minimum of a cover is the score of
@@ -57,24 +55,25 @@ def minimal_cover_penalty(scores, weights, capacity):
         added.append(count - previous)
         previous = count
     coefficient = scores.new_tensor(np.stack(added, -1))
-    return (coefficient * torch.relu(ordered + MARGIN)).sum(-1)
+    return (coefficient * torch.relu(ordered + gamma)).sum(-1)
 
 
 class Rule:
-    def __init__(self, problem, weights=None):
+    def __init__(self, problem, weights=None, gamma=None):
         self.problem = problem
         self.weights = None if weights is None else np.asarray(weights, int)
+        self.gamma = gamma
 
     def _matrix(self, scores):
         return scores.reshape(-1, BM_NODES, BM_NODES)
 
     def penalty(self, scores):
-        """KP: the minimal covers. BM: two left nodes whose best right node is, within the margin, the same one."""
+        """KP: the minimal covers. BM: two left nodes whose best right node is, within gamma, the same one."""
         if self.problem == "kp":
-            return minimal_cover_penalty(scores, self.weights, KP_CAPACITY)
+            return minimal_cover_penalty(scores, self.weights, KP_CAPACITY, self.gamma)
         m = choice_margins(self._matrix(scores))
         a, b = torch.triu_indices(BM_NODES, BM_NODES, offset=1)
-        return torch.relu(torch.minimum(m[:, a], m[:, b]) + MARGIN).sum((1, 2))
+        return torch.relu(torch.minimum(m[:, a], m[:, b]) + self.gamma).sum((1, 2))
 
     def soft(self, scores, eta):
         if self.problem == "bm":

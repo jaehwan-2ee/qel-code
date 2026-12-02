@@ -3,7 +3,7 @@ Writes FIT/test.json (test_RR is the mean relative regret over the TEST instance
 decisions and relative regret of every TEST instance).
 
 example:
-  python -m scripts.sddr_test --fit OUT/sddr/fits/kp-h8-shared-e200-d2025-m1020 --inputs INPUTS
+  python -m scripts.sddr_test --fit OUT/sddr/fits/kp-h8-shared-g0.3-d2025-m1020 --inputs INPUTS
 """
 
 import src  # noqa: F401, I001  first: it sets the thread and GPU determinism environment before numpy and torch load
@@ -31,7 +31,9 @@ def test(fit, inputs):
     model.to(device).load_state_dict(torch.load(fit / selection["checkpoint"], weights_only=True, map_location=device))
     with torch.no_grad():
         s = scores(model, x)
-        decisions, feasible, regrets = decide(Rule(problem, weights), s, torch.from_numpy(y), optimum)
+        decisions, feasible, regrets = decide(
+            Rule(problem, weights, selection.get("gamma")), s, torch.from_numpy(y), optimum
+        )
     np.savez(fit / "test_arrays.npz", scores=s.numpy(), decisions=decisions, RR=regrets)
     write_json(fit / "test.json", fit_identity(selection) | test_record(regrets, optimum, (~feasible).sum()))
     print(fit / "test.json")

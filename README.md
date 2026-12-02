@@ -1,7 +1,7 @@
 # QEL paper experiments
 
 This repository contains the code behind the results tables of the quantum end-to-end learning (QEL) paper. It is a
-reproduction package: it regenerates the datasets, trains and tests the 600 reported fits, and nothing else.
+reproduction package: it regenerates the datasets, trains and tests the 520 reported fits, and nothing else.
 
 Three families of methods are compared on budget allocation (BA), knapsack (KP) and bipartite matching (BM):
 
@@ -12,8 +12,8 @@ Three families of methods are compared on budget allocation (BA), knapsack (KP) 
 - **DFL baselines**: eight decision-focused learning methods (Blackbox [3], Identity [4], SPO [5], NCE [6], Point-LTR,
   Pair-LTR and List-LTR [7], and LODL [8]), run by the training loop of OpenPTO, the library of the
   PredictiveCO-Benchmark repository [1].
-- **SDDR baselines**: the score-based discrete decision rule [2] with independent and with shared score networks, each
-  trained with epoch budgets of 200, 400, 600, 800 and 1000.
+- **SDDR baselines**: the score-based discrete decision rule [2] with independent and with shared score networks,
+  trained for 600 epochs, with constraint-strengthening margins gamma = 0.03, 0.1, 0.3, 1.0 and 3.0 on KP and BM.
 
 QEL and the DFL baselines use one tanh MLP with one hidden layer of width 8 or 12, applied to every item of an instance
 with shared weights. The SDDR score networks have the same hidden width but read the features of all items at once.
@@ -109,7 +109,7 @@ python -m scripts.run_reported sddr --data DATA --out OUT --gpus 0 1 2 3 --cpus 
 python -m scripts.run_reported dfl  --data DATA --out OUT --cpus 44
 ```
 
-The three commands train and test the 60 QEL fits, the 300 SDDR fits and the 240 DFL fits.
+The three commands train and test the 60 QEL fits, the 220 SDDR fits and the 240 DFL fits.
 
 - `--gpus` lists GPU indices. Every entry runs one fit at a time, so an index that appears
   six times runs six fits on that GPU. Six QEL fits fit on a 24 GB card. The default is `--gpus 0`.
@@ -136,7 +136,7 @@ python -m scripts.qel_test --fit OUT/qel/fits/kp-l4-h8-d2025-m1020 --inputs INPU
 ```
 
 SDDR and the DFL baselines have the same two commands: `scripts.sddr_train` with `--structure {independent,shared}`
-and `--epochs {200,400,600,800,1000}`,
+(and `--gamma {0.03,0.1,0.3,1.0,3.0}` on KP and BM; BA omits `--gamma`),
 `scripts.dfl_train` with `--method {blackbox,identity,spo,nce,point-ltr,pair-ltr,list-ltr,lodl}`, and
 `scripts.sddr_test` and `scripts.dfl_test` with the arguments of `scripts.qel_test`. `--layers` is the circuit depth p.
 
@@ -153,7 +153,8 @@ and `--epochs {200,400,600,800,1000}`,
 | `test_arrays.npz` (SDDR, DFL) | TEST | scores or predictions, decisions and relative regret of every TEST instance |
 
 `<fit>` is `<problem>-l<p>-h<width>-d<data seed>-m<model seed>` for QEL,
-`<problem>-h<width>-<structure>-e<epochs>-d...-m...` for SDDR and `<problem>-h<width>-<method>-d...-m...` for the DFL baselines. QEL also writes `start.npy`,
+`<problem>-h<width>-<structure>-d...-m...` for SDDR on BA, `<problem>-h<width>-<structure>-g<gamma>-d...-m...` for SDDR
+on KP and BM, and `<problem>-h<width>-<method>-d...-m...` for the DFL baselines. QEL also writes `start.npy`,
 `joint_start.npy` and `epoch_params.npy` (the parameters before training, after the warm-up stages and after every
 joint epoch). `OUT/<family>/inputs/` holds the split inputs and `OUT/<family>/logs/` the logs.
 

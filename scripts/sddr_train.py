@@ -1,5 +1,5 @@
-"""Train one reported SDDR fit: --epochs epochs, each one Adam step on the full TRAIN set. Only the TRAIN and VALID
-rows are read.
+"""Train one reported SDDR fit: 600 epochs, each one Adam step on the full TRAIN set. Only the TRAIN and VALID rows are
+read. KP and BM take a constraint-strengthening margin --gamma; BA has no constraint penalty and omits --gamma.
 
 Writes into FIT:
   epochs.jsonl     of every epoch: train_loss before the step and valid_RR, the VALID relative regret, after it
@@ -9,8 +9,8 @@ Writes into FIT:
 The settings are those of configs/sddr_settings.json.
 
 example:
-  python -m scripts.sddr_train --problem kp --structure shared --epochs 200 --hidden 8 --data-seed 2025 \\
-      --model-seed 1020 --inputs INPUTS --fit OUT/sddr/fits/kp-h8-shared-e200-d2025-m1020
+  python -m scripts.sddr_train --problem kp --structure shared --gamma 0.3 --hidden 8 --data-seed 2025 \\
+      --model-seed 1020 --inputs INPUTS --fit OUT/sddr/fits/kp-h8-shared-g0.3-d2025-m1020
 """
 
 import src  # noqa: F401, I001  first: it sets the thread and GPU determinism environment before numpy and torch load
@@ -26,10 +26,14 @@ from data import SPLITS
 from data.split_inputs import load_train_valid, optimum
 from src.early_stopping import early_stopping
 from src.files import sha256, write_json
-from src.reported import SDDR_EPOCHS, SDDR_STRUCTURES, new_fit, sddr_settings, train_parser
+from src.reported import SDDR_EPOCHS, SDDR_GAMMAS, SDDR_STRUCTURES, new_fit, sddr_settings, train_parser
 
 
-def train(problem, structure, epochs, hidden, data_seed, model_seed, inputs, fit):
+def train(problem, structure, hidden, data_seed, model_seed, inputs, fit, gamma=None):
+    if problem == "ba" and gamma is not None:
+        raise SystemExit("ba has no constraint penalty; omit --gamma")
+    if problem != "ba" and gamma not in SDDR_GAMMAS:
+        raise SystemExit(f"{problem} requires --gamma from {', '.join(map(str, SDDR_GAMMAS))}")
     new_fit(fit, data_seed, model_seed)
     settings = sddr_settings(problem, hidden, structure)
     require_device(settings)
@@ -42,13 +46,13 @@ def train(problem, structure, epochs, hidden, data_seed, model_seed, inputs, fit
     x, y = torch.from_numpy(flatten_context(problem, X)), torch.from_numpy(y)
 
     model = make_model(structure, x.shape[1], hidden, y.shape[1], model_seed).to(settings["device"])
-    rule = Rule(problem, weights)
+    rule = Rule(problem, weights, gamma)
     optimizer = torch.optim.Adam(model.parameters(), lr=settings["lr"])
     history = []
     with (fit / "epochs.jsonl").open("w") as log:
-        for epoch in range(1, epochs + 1):
+        for epoch in range(1, SDDR_EPOCHS + 1):
             optimizer.zero_grad(set_to_none=True)
-            eta = inverse_temperature(epoch - 1, epochs)
+            eta = inverse_temperature(epoch - 1, SDDR_EPOCHS)
             loss = rule.loss(scores(model, x[:n]), y[:n], eta, settings.get("penalty_weight"), scale)
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"non-finite TRAIN loss at epoch {epoch}")
@@ -67,7 +71,8 @@ def train(problem, structure, epochs, hidden, data_seed, model_seed, inputs, fit
             family="sddr",
             problem=problem,
             structure=structure,
-            epochs=epochs,
+            epochs=SDDR_EPOCHS,
+            **({} if gamma is None else {"gamma": gamma}),
             hidden=hidden,
             data_seed=data_seed,
             model_seed=model_seed,
@@ -89,6 +94,11 @@ if __name__ == "__main__":
         required=True,
         help="independent: one network per decision variable; shared: one network",
     )
-    parser.add_argument("--epochs", type=int, choices=SDDR_EPOCHS, required=True, help="number of epochs")
+    parser.add_argument(
+        "--gamma",
+        type=float,
+        choices=SDDR_GAMMAS,
+        help="constraint-strengthening margin (kp and bm)",
+    )
     a = parser.parse_args()
-    train(a.problem, a.structure, a.epochs, a.hidden, a.data_seed, a.model_seed, a.inputs, a.fit)
+    train(a.problem, a.structure, a.hidden, a.data_seed, a.model_seed, a.inputs, a.fit, a.gamma)

@@ -47,9 +47,10 @@ problem classes named in their docstrings, and `data/kp_gen.py` contains the 48 
 `baselines/sddr*.py` and `scripts/sddr_*.py` implement the score-based discrete decision rule of Zhang, Liu and Zhao
 for the three problems of this repository. They are written for this repository and contain no source code of the
 authors' repository [zhangyiy0223/SDDR](https://github.com/zhangyiy0223/SDDR), which has no license file. Two settings
-are taken from its script `main_constr_basic.py` at commit `f111485702fc5d1e8f17ff5d4f554c45a4abf62c`: the margin 0.3
-(`constr_eps`) and the inverse-temperature schedule 1 + 3 t / T (`gamma_schedule`). The tanh units, the
-shared variant, the decision rules of the three problems and the penalties for KP and BM are adaptations made in this
+are taken from its scripts `main_constr_basic.py` and `main_constr_gamma.py` at commit
+`f111485702fc5d1e8f17ff5d4f554c45a4abf62c`: the margins 0.03, 0.1, 0.3, 1.0 and 3.0 (`constr_eps`, default 0.3) and
+the inverse-temperature schedule 1 + 3 t / T (`gamma_schedule`). The 600-epoch budget, the tanh units, the shared
+variant, the decision rules of the three problems and the penalties for KP and BM are adaptations made in this
 repository; the authors' code covers another problem, shortest paths on a grid.
 
 ## Data
